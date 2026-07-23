@@ -1,0 +1,666 @@
+<title>RuView Presence — Plugin Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bg: #f5f4f2;
+    --surface: #ffffff;
+    --surface-2: #eeece8;
+    --border: #dcd9d3;
+    --ink: #1a1c22;
+    --muted: #6b6f7c;
+    --accent: #6a4cd8;
+    --accent-ink: #ffffff;
+    --ok: #1c8a52;
+    --ok-bg: #e3f5ea;
+    --warn: #a5650a;
+    --warn-bg: #fbeed9;
+    --info: #1c6fb8;
+    --info-bg: #e2f0fb;
+    --danger: #c23a3a;
+    --danger-bg: #fbe6e6;
+    --shadow: 0 1px 2px rgba(20, 20, 30, 0.06), 0 8px 24px -12px rgba(20, 20, 30, 0.18);
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b0e14;
+    --surface: #12161f;
+    --surface-2: #1a2030;
+    --border: #262d3d;
+    --ink: #eef1f7;
+    --muted: #8791a8;
+    --accent: #9683ff;
+    --accent-ink: #0b0e14;
+    --ok: #3ddc84;
+    --ok-bg: #113322;
+    --warn: #ffb454;
+    --warn-bg: #3a2a0f;
+    --info: #5ec8ff;
+    --info-bg: #0f2636;
+    --danger: #ff6b6b;
+    --danger-bg: #3a1414;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b0e14;
+      --surface: #12161f;
+      --surface-2: #1a2030;
+      --border: #262d3d;
+      --ink: #eef1f7;
+      --muted: #8791a8;
+      --accent: #9683ff;
+      --accent-ink: #0b0e14;
+      --ok: #3ddc84;
+      --ok-bg: #113322;
+      --warn: #ffb454;
+      --warn-bg: #3a2a0f;
+      --info: #5ec8ff;
+      --info-bg: #0f2636;
+      --danger: #ff6b6b;
+      --danger-bg: #3a1414;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: ui-sans-serif, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    padding-bottom: 48px;
+  }
+  code, .mono, .mono * {
+    font-family: ui-monospace, "Cascadia Code", "SF Mono", "Roboto Mono", Menlo, monospace;
+  }
+
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 5;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .top-inner { max-width: 720px; margin: 0 auto; padding: 14px 16px 12px; }
+  .eyebrow {
+    font-family: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase;
+    color: var(--muted); margin: 0 0 4px;
+  }
+  h1 {
+    font-size: 19px; margin: 0 0 10px; font-weight: 650;
+    text-wrap: balance;
+  }
+
+  .state-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 12px; border-radius: 999px;
+    font-family: ui-monospace, "Cascadia Code", monospace;
+    font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em;
+    border: 1px solid transparent;
+  }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pill.present { color: var(--ok); background: var(--ok-bg); }
+  .pill.away    { color: var(--warn); background: var(--warn-bg); }
+  .pill.returned{ color: var(--info); background: var(--info-bg); }
+  .meta { color: var(--muted); font-size: 12.5px; }
+
+  main { padding-top: 18px; display: flex; flex-direction: column; gap: 16px; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .panel h2 {
+    font-size: 12px; margin: 0 0 12px;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); font-weight: 650;
+    font-family: ui-monospace, "Cascadia Code", monospace;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .panel p.hint { color: var(--muted); font-size: 13px; margin: -6px 0 12px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .row + .row { margin-top: 12px; }
+  .field-label { font-size: 13.5px; font-weight: 550; }
+  .field-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 4px; border-radius: 4px;
+    background: var(--border); outline: none; margin: 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--accent);
+    cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--surface);
+    background: var(--accent); box-shadow: 0 0 0 1px var(--accent); cursor: pointer;
+  }
+
+  .switch {
+    position: relative; width: 42px; height: 25px; flex: none;
+    border-radius: 999px; background: var(--border); border: none; cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px;
+    border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    transition: transform 0.15s ease;
+  }
+  .switch[aria-pressed="true"] { background: var(--accent); }
+  .switch[aria-pressed="true"]::after { transform: translateX(17px); }
+
+  .sliderval {
+    font-family: ui-monospace, monospace; font-size: 13px; color: var(--ink);
+    font-variant-numeric: tabular-nums; min-width: 34px; text-align: right;
+  }
+
+  .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button.act {
+    font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--ink); padding: 10px 10px; text-align: left;
+    display: flex; align-items: center; gap: 8px;
+  }
+  button.act:active { transform: translateY(1px); }
+  button.act .sw { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  button.act.urgent .sw { background: var(--danger); }
+  button.act.normal .sw { background: var(--muted); }
+
+  button.primary {
+    font: inherit; font-weight: 650; font-size: 14px; cursor: pointer;
+    border: none; border-radius: 10px; padding: 11px 16px;
+    background: var(--accent); color: var(--accent-ink);
+    width: 100%;
+  }
+  button.primary:active { opacity: 0.85; }
+  button.ghost {
+    font: inherit; font-weight: 600; font-size: 13px; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 10px; padding: 9px 14px;
+    background: transparent; color: var(--ink);
+  }
+
+  .signal-toggle {
+    display: flex; align-items: center; gap: 10px; padding: 12px;
+    background: var(--surface-2); border-radius: 10px; border: 1px solid var(--border);
+  }
+  .signal-toggle .label { flex: 1; }
+  .signal-toggle .title { font-weight: 600; font-size: 14px; }
+  .signal-toggle .sub { font-size: 12px; color: var(--muted); }
+
+  .conf-bar { height: 6px; border-radius: 4px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
+  .conf-bar > span { display: block; height: 100%; background: linear-gradient(90deg, var(--danger), var(--warn) 45%, var(--ok) 75%); }
+
+  select {
+    font: inherit; font-size: 13.5px; padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--ink);
+  }
+
+  .log {
+    display: flex; flex-direction: column; gap: 6px;
+    max-height: 220px; overflow-y: auto;
+    font-family: ui-monospace, monospace; font-size: 12px;
+  }
+  .log-empty { color: var(--muted); font-size: 13px; font-family: ui-sans-serif, sans-serif; }
+  .log-row { display: flex; gap: 8px; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); }
+  .log-row .t { color: var(--muted); flex: none; }
+  .log-row.event-away { color: var(--warn); }
+  .log-row.event-returned { color: var(--info); }
+  .log-row.event-digest { color: var(--accent); }
+
+  .queue-list { display: flex; flex-direction: column; gap: 6px; }
+  .queue-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    background: var(--surface-2); border-radius: 8px; font-size: 13px;
+  }
+  .queue-item .badge {
+    font-family: ui-monospace, monospace; font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: 0.04em; padding: 2px 6px; border-radius: 5px; flex: none;
+  }
+  .queue-item.urgent .badge { color: var(--danger); background: var(--danger-bg); }
+  .queue-item.normal .badge { color: var(--muted); background: var(--bg); }
+
+  .digest-box {
+    background: var(--info-bg); border: 1px solid color-mix(in srgb, var(--info) 40%, transparent);
+    border-radius: 10px; padding: 14px; white-space: pre-wrap;
+    font-size: 13.5px; line-height: 1.6; color: var(--ink);
+  }
+
+  .note {
+    font-size: 12.5px; color: var(--muted); line-height: 1.6;
+    border-top: 1px dashed var(--border); padding-top: 14px; margin-top: 4px;
+  }
+  .note code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+  .note a { color: var(--accent); }
+
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-family: ui-monospace, monospace; text-align: right; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .switch, .switch::after, button { transition: none !important; }
+  }
+</style>
+
+<header class="top">
+  <div class="top-inner">
+    <p class="eyebrow">openclaw · ruview-presence plugin</p>
+    <h1>Presence state-machine simulator</h1>
+    <div class="state-row">
+      <span class="pill" id="statePill"><span class="dot"></span><span id="stateLabel">present</span></span>
+      <span class="meta" id="zoneMeta">no zone</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+<main>
+
+  <section class="panel">
+    <h2>Simulated RuView feed</h2>
+    <p class="hint">Stands in for a real WiFi CSI sensor. Toggle presence and set confidence — this is exactly what <code>GET /api/v1/pose/current</code> would report.</p>
+
+    <div class="signal-toggle">
+      <div class="label">
+        <div class="title">Person in frame</div>
+        <div class="sub" id="sourceSub">source: simulate</div>
+      </div>
+      <button class="switch" id="presenceSwitch" role="switch" aria-pressed="true" aria-label="Toggle simulated presence"></button>
+    </div>
+
+    <div class="row" style="margin-top:14px;">
+      <div class="label">
+        <div class="field-label">Detection confidence</div>
+        <div class="conf-bar"><span id="confBar" style="width:70%"></span></div>
+      </div>
+      <span class="sliderval" id="confVal">0.70</span>
+    </div>
+    <input type="range" id="confSlider" min="0" max="1" step="0.01" value="0.7" style="margin-top:8px;" />
+
+    <div class="row" style="margin-top:14px;">
+      <div class="field-label">Zone</div>
+      <select id="zoneSelect">
+        <option value="living_room">living_room</option>
+        <option value="office">office</option>
+        <option value="bedroom">bedroom</option>
+      </select>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Plugin config <span class="meta">openclaw.json</span></h2>
+
+    <div class="row">
+      <div>
+        <div class="field-label">Confidence threshold</div>
+        <div class="field-sub">min. confidence counted as present</div>
+      </div>
+      <span class="sliderval" id="threshVal">0.30</span>
+    </div>
+    <input type="range" id="threshSlider" min="0" max="1" step="0.01" value="0.3" />
+
+    <div class="row">
+      <div>
+        <div class="field-label">Debounce count</div>
+        <div class="field-sub">empty checks before "away"</div>
+      </div>
+      <span class="sliderval" id="debounceVal">2</span>
+    </div>
+    <input type="range" id="debounceSlider" min="1" max="6" step="1" value="2" />
+
+    <div class="row">
+      <div class="field-label">Enable digest on return</div>
+      <button class="switch" id="digestSwitch" role="switch" aria-pressed="true" aria-label="Toggle digest"></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Heartbeat <span class="meta mono" id="tickCount">0 ticks</span></h2>
+    <p class="hint">Fires the plugin's <code>before_prompt_build</code> hook — same debounce/threshold logic as <code>index.ts</code>.</p>
+    <button class="primary" id="tickBtn">Tick heartbeat</button>
+    <div class="row" style="margin-top:12px;">
+      <div class="field-label">Auto-tick every 1.2s</div>
+      <button class="switch" id="autoSwitch" role="switch" aria-pressed="false" aria-label="Toggle auto-tick"></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Queue an event <span class="meta">only queues while away</span></h2>
+    <div class="btn-grid">
+      <button class="act normal" data-type="message" data-priority="normal"><span class="sw"></span>Message</button>
+      <button class="act urgent" data-type="message" data-priority="urgent"><span class="sw"></span>Urgent message</button>
+      <button class="act normal" data-type="task" data-priority="normal"><span class="sw"></span>Task update</button>
+      <button class="act normal" data-type="notification" data-priority="normal"><span class="sw"></span>Notification</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Event queue <span class="meta mono" id="queueCount">0 queued</span></h2>
+    <div class="queue-list" id="queueList">
+      <div class="log-empty">Nothing queued. Go "away" and queue an event to see it collect here.</div>
+    </div>
+  </section>
+
+  <section class="panel" id="digestPanel" style="display:none;">
+    <h2>Digest <span class="meta">prependContext</span></h2>
+    <div class="digest-box" id="digestBox"></div>
+  </section>
+
+  <section class="panel">
+    <h2>State &amp; RPC readout <span class="meta">ruview.presence</span></h2>
+    <dl class="kv" id="stateKv"></dl>
+  </section>
+
+  <section class="panel">
+    <h2>Transition log</h2>
+    <div class="log" id="logList">
+      <div class="log-empty">Tick the heartbeat to see state transitions appear here.</div>
+    </div>
+  </section>
+
+  <p class="note">
+    This runs the plugin's actual <code>index.ts</code> logic (config resolution, threshold filtering, debounce, digest builder) ported 1:1 in-browser — no OpenClaw runtime or Docker container is available in this sandbox to host the real thing. To run it for real: <code>docker run -d -p 3000:3000 ruvnet/wifi-densepose:latest</code>, then <code>openclaw plugins install ./openclaw-ruview-presence</code> pointed at that URL. See <a href="https://github.com/DevvGwardo/openclaw-ruview-presence" target="_blank" rel="noopener">the plugin repo</a> for full setup.
+  </p>
+
+</main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- ported 1:1 from index.ts ----
+  var currentState = "present";
+  var awaySince = null;
+  var emptyCheckCount = 0;
+  var currentZone = null;
+  var lastDetectedPersons = 0;
+  var lastSource = "simulate";
+  var eventQueue = [];
+  var tickCount = 0;
+
+  function formatDuration(ms) {
+    var seconds = Math.floor(ms / 1000);
+    if (seconds < 60) return seconds + "s";
+    var minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return minutes + "m";
+    var hours = Math.floor(minutes / 60);
+    var remainingMinutes = minutes % 60;
+    return remainingMinutes > 0 ? hours + "h " + remainingMinutes + "m" : hours + "h";
+  }
+
+  function buildDigest() {
+    if (eventQueue.length === 0) return "";
+    var byType = {}, byChannel = {}, urgentCount = 0;
+    eventQueue.forEach(function (event) {
+      byType[event.type] = (byType[event.type] || 0) + 1;
+      if (event.channel) byChannel[event.channel] = (byChannel[event.channel] || 0) + 1;
+      if (event.priority === "urgent") urgentCount++;
+    });
+    var duration = awaySince ? formatDuration(Date.now() - awaySince) : "unknown";
+    var lines = ["Welcome back! You were away for " + duration + ".", "", "While you were away:"];
+    if (byType.message) {
+      var channels = Object.keys(byChannel).map(function (ch) { return ch + ": " + byChannel[ch]; }).join(", ");
+      lines.push("- " + byType.message + " message(s) queued" + (channels ? " (" + channels + ")" : ""));
+    }
+    if (byType.task) lines.push("- " + byType.task + " task(s) updated");
+    if (byType.notification) lines.push("- " + byType.notification + " notification(s)");
+    if (byType.error) lines.push("- " + byType.error + " error(s) encountered");
+    if (urgentCount > 0) lines.push("- " + urgentCount + " urgent item(s) were sent immediately");
+    lines.push("", "Ready when you are.");
+    return lines.join("\n");
+  }
+
+  function checkPresence(config, feed) {
+    var validPersons = feed.persons.filter(function (p) { return p.confidence >= config.confidenceThreshold; });
+    var detected = validPersons.length > 0;
+    var zone = detected ? (validPersons[0] && validPersons[0].zone) || null : null;
+    var topConfidence = detected ? Math.max.apply(null, validPersons.map(function (p) { return p.confidence; })) : null;
+    return { detected: detected, zone: zone, persons: validPersons.length, source: feed.source, topConfidence: topConfidence };
+  }
+
+  function queueEvent(event) {
+    if (currentState === "away") {
+      eventQueue.push(Object.assign({}, event, { timestamp: Date.now() }));
+      return true;
+    }
+    return false;
+  }
+
+  // ---- UI wiring ----
+  var els = {
+    presenceSwitch: document.getElementById("presenceSwitch"),
+    sourceSub: document.getElementById("sourceSub"),
+    confSlider: document.getElementById("confSlider"),
+    confVal: document.getElementById("confVal"),
+    confBar: document.getElementById("confBar"),
+    zoneSelect: document.getElementById("zoneSelect"),
+    threshSlider: document.getElementById("threshSlider"),
+    threshVal: document.getElementById("threshVal"),
+    debounceSlider: document.getElementById("debounceSlider"),
+    debounceVal: document.getElementById("debounceVal"),
+    digestSwitch: document.getElementById("digestSwitch"),
+    tickBtn: document.getElementById("tickBtn"),
+    autoSwitch: document.getElementById("autoSwitch"),
+    tickCount: document.getElementById("tickCount"),
+    statePill: document.getElementById("statePill"),
+    stateLabel: document.getElementById("stateLabel"),
+    zoneMeta: document.getElementById("zoneMeta"),
+    queueList: document.getElementById("queueList"),
+    queueCount: document.getElementById("queueCount"),
+    digestPanel: document.getElementById("digestPanel"),
+    digestBox: document.getElementById("digestBox"),
+    stateKv: document.getElementById("stateKv"),
+    logList: document.getElementById("logList"),
+  };
+
+  var presenceOn = true;
+  var autoTicking = false;
+  var autoTimer = null;
+
+  function config() {
+    return {
+      confidenceThreshold: parseFloat(els.threshSlider.value),
+      debounceCount: parseInt(els.debounceSlider.value, 10),
+      enableDigest: els.digestSwitch.getAttribute("aria-pressed") === "true",
+    };
+  }
+
+  function feed() {
+    return {
+      source: "simulate",
+      persons: presenceOn
+        ? [{ confidence: parseFloat(els.confSlider.value), zone: els.zoneSelect.value }]
+        : [],
+    };
+  }
+
+  function log(text, cls) {
+    var empty = els.logList.querySelector(".log-empty");
+    if (empty) empty.remove();
+    var row = document.createElement("div");
+    row.className = "log-row" + (cls ? " " + cls : "");
+    var t = document.createElement("span");
+    t.className = "t";
+    t.textContent = "#" + tickCount;
+    var msg = document.createElement("span");
+    msg.textContent = text;
+    row.appendChild(t);
+    row.appendChild(msg);
+    els.logList.insertBefore(row, els.logList.firstChild);
+  }
+
+  function renderQueue() {
+    els.queueCount.textContent = eventQueue.length + " queued";
+    els.queueList.innerHTML = "";
+    if (eventQueue.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "log-empty";
+      empty.textContent = "Nothing queued. Go \"away\" and queue an event to see it collect here.";
+      els.queueList.appendChild(empty);
+      return;
+    }
+    eventQueue.slice().reverse().forEach(function (ev) {
+      var row = document.createElement("div");
+      row.className = "queue-item " + (ev.priority === "urgent" ? "urgent" : "normal");
+      var badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = ev.priority === "urgent" ? "urgent" : ev.type;
+      var label = document.createElement("span");
+      label.textContent = ev.summary;
+      row.appendChild(badge);
+      row.appendChild(label);
+      els.queueList.appendChild(row);
+    });
+  }
+
+  function renderState() {
+    els.statePill.className = "pill " + currentState;
+    els.stateLabel.textContent = currentState;
+    els.zoneMeta.textContent = currentZone ? "zone: " + currentZone : "no zone";
+    els.tickCount.textContent = tickCount + " tick" + (tickCount === 1 ? "" : "s");
+
+    els.stateKv.innerHTML = "";
+    var rows = [
+      ["state", currentState],
+      ["zone", currentZone || "null"],
+      ["awaySince", awaySince ? new Date(awaySince).toLocaleTimeString() : "null"],
+      ["queuedEvents", String(eventQueue.length)],
+      ["detectedPersons", String(lastDetectedPersons)],
+      ["source", lastSource || "null"],
+    ];
+    rows.forEach(function (r) {
+      var dt = document.createElement("dt"); dt.textContent = r[0];
+      var dd = document.createElement("dd"); dd.textContent = r[1];
+      els.stateKv.appendChild(dt); els.stateKv.appendChild(dd);
+    });
+  }
+
+  function tick() {
+    tickCount++;
+    var cfg = config();
+    var f = feed();
+    var presence = checkPresence(cfg, f);
+
+    lastDetectedPersons = presence.persons;
+    lastSource = presence.source;
+
+    if (!presence.detected) {
+      emptyCheckCount++;
+      if (emptyCheckCount >= cfg.debounceCount && currentState !== "away") {
+        currentState = "away";
+        awaySince = Date.now();
+        currentZone = null;
+        log("user away since " + new Date(awaySince).toLocaleTimeString(), "event-away");
+      } else if (currentState !== "away") {
+        log("empty check " + emptyCheckCount + "/" + cfg.debounceCount);
+      }
+    } else {
+      emptyCheckCount = 0;
+      currentZone = presence.zone;
+
+      if (currentState === "away") {
+        currentState = "returned";
+        log(
+          "user returned (away for " + formatDuration(Date.now() - (awaySince || Date.now())) +
+          ", confidence=" + (presence.topConfidence !== null ? presence.topConfidence.toFixed(2) : "n/a") +
+          ", zone=" + presence.zone + ")",
+          "event-returned"
+        );
+      } else {
+        currentState = "present";
+      }
+    }
+
+    if (currentState === "returned" && cfg.enableDigest && eventQueue.length > 0) {
+      var digest = buildDigest();
+      eventQueue = [];
+      currentState = "present";
+      awaySince = null;
+      if (digest) {
+        els.digestPanel.style.display = "";
+        els.digestBox.textContent = digest;
+        log("digest delivered via prependContext", "event-digest");
+      }
+    } else if (currentState === "returned") {
+      currentState = "present";
+      awaySince = null;
+    }
+
+    renderState();
+    renderQueue();
+  }
+
+  // presence switch
+  els.presenceSwitch.addEventListener("click", function () {
+    presenceOn = !presenceOn;
+    els.presenceSwitch.setAttribute("aria-pressed", String(presenceOn));
+    els.sourceSub.textContent = presenceOn ? "source: simulate" : "source: simulate (empty frame)";
+  });
+
+  els.confSlider.addEventListener("input", function () {
+    var v = parseFloat(els.confSlider.value);
+    els.confVal.textContent = v.toFixed(2);
+    els.confBar.style.width = (v * 100).toFixed(0) + "%";
+  });
+
+  els.threshSlider.addEventListener("input", function () {
+    els.threshVal.textContent = parseFloat(els.threshSlider.value).toFixed(2);
+  });
+
+  els.debounceSlider.addEventListener("input", function () {
+    els.debounceVal.textContent = els.debounceSlider.value;
+  });
+
+  els.digestSwitch.addEventListener("click", function () {
+    var on = els.digestSwitch.getAttribute("aria-pressed") === "true";
+    els.digestSwitch.setAttribute("aria-pressed", String(!on));
+  });
+
+  els.tickBtn.addEventListener("click", tick);
+
+  els.autoSwitch.addEventListener("click", function () {
+    autoTicking = !autoTicking;
+    els.autoSwitch.setAttribute("aria-pressed", String(autoTicking));
+    if (autoTicking) {
+      autoTimer = setInterval(tick, 1200);
+    } else {
+      clearInterval(autoTimer);
+    }
+  });
+
+  document.querySelectorAll("button.act").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var type = btn.getAttribute("data-type");
+      var priority = btn.getAttribute("data-priority");
+      var labels = {
+        message: "New message",
+        task: "Task update",
+        notification: "Notification",
+        error: "Error report",
+      };
+      var queued = queueEvent({ type: type, priority: priority, summary: labels[type] + (priority === "urgent" ? " (urgent)" : "") });
+      if (!queued) {
+        log("queueEvent ignored — currentState is \"" + currentState + "\", not \"away\"");
+      } else {
+        log("queued " + type + (priority === "urgent" ? " (urgent)" : ""));
+      }
+      renderQueue();
+    });
+  });
+
+  renderState();
+  renderQueue();
+})();
+</script>
