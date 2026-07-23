@@ -1,0 +1,653 @@
+<title>RF Tomography — Through-Wall Reconstruction</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bg: #eef3f8;
+    --surface: #ffffff;
+    --surface-2: #e4ecf4;
+    --border: #c6d3e0;
+    --ink: #14202e;
+    --muted: #5a7086;
+    --accent: #2f6f95;
+    --accent-ink: #ffffff;
+    --wall: #14202e;
+    --node: #c2660a;
+    --truth: #c23a8a;
+    --heat-0: #eef3f8;
+    --heat-1: #6fb8c9;
+    --heat-2: #34a08a;
+    --heat-3: #e8c93f;
+    --heat-4: #de5a3a;
+    --shadow: 0 1px 2px rgba(15, 30, 45, 0.08), 0 10px 28px -14px rgba(15, 30, 45, 0.25);
+  }
+  :root[data-theme="dark"] {
+    --bg: #0a1a2e;
+    --surface: #0f2340;
+    --surface-2: #163157;
+    --border: #2c4b74;
+    --ink: #eaf2fb;
+    --muted: #7f9bbf;
+    --accent: #8ecbff;
+    --accent-ink: #08111f;
+    --wall: #f2ead8;
+    --node: #ffb454;
+    --truth: #ff6bcb;
+    --heat-0: #0f2340;
+    --heat-1: #1f6f8b;
+    --heat-2: #2fb8a3;
+    --heat-3: #e8d34a;
+    --heat-4: #e2543a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 14px 32px -16px rgba(0, 0, 0, 0.7);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0a1a2e;
+      --surface: #0f2340;
+      --surface-2: #163157;
+      --border: #2c4b74;
+      --ink: #eaf2fb;
+      --muted: #7f9bbf;
+      --accent: #8ecbff;
+      --accent-ink: #08111f;
+      --wall: #f2ead8;
+      --node: #ffb454;
+      --truth: #ff6bcb;
+      --heat-0: #0f2340;
+      --heat-1: #1f6f8b;
+      --heat-2: #2fb8a3;
+      --heat-3: #e8d34a;
+      --heat-4: #e2543a;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 14px 32px -16px rgba(0, 0, 0, 0.7);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: ui-sans-serif, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px; line-height: 1.5; padding-bottom: 48px;
+  }
+  .mono, code { font-family: ui-monospace, "Cascadia Code", "SF Mono", "Roboto Mono", Menlo, monospace; }
+
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+
+  header.top {
+    position: sticky; top: 0; z-index: 5;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .top-inner { max-width: 720px; margin: 0 auto; padding: 14px 16px 12px; }
+  .eyebrow {
+    font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: 0.09em;
+    text-transform: uppercase; color: var(--muted); margin: 0 0 4px;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .badge-sim {
+    font-family: ui-monospace, monospace; font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.05em; color: var(--node); background: color-mix(in srgb, var(--node) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--node) 45%, transparent);
+    padding: 2px 7px; border-radius: 5px;
+  }
+  h1 { font-size: 19px; margin: 0; font-weight: 650; text-wrap: balance; }
+
+  main { padding-top: 18px; display: flex; flex-direction: column; gap: 16px; }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px; box-shadow: var(--shadow);
+  }
+  .panel h2 {
+    font-size: 12px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); font-weight: 650; font-family: ui-monospace, monospace;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .panel p.hint { color: var(--muted); font-size: 13px; margin: -6px 0 12px; }
+
+  .stage-wrap { position: relative; touch-action: none; }
+  canvas#stage {
+    width: 100%; height: auto; display: block; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--heat-0);
+    cursor: grab;
+  }
+  .stage-legend {
+    display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 11.5px; color: var(--muted);
+  }
+  .heat-scale {
+    flex: 1; height: 8px; border-radius: 4px;
+    background: linear-gradient(90deg, var(--heat-0), var(--heat-1), var(--heat-2), var(--heat-3), var(--heat-4));
+  }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .row + .row { margin-top: 12px; }
+  .field-label { font-size: 13.5px; font-weight: 550; }
+  .field-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .sliderval { font-family: ui-monospace, monospace; font-size: 13px; font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
+
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 4px; border-radius: 4px;
+    background: var(--border); outline: none; margin: 8px 0 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--accent); cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--surface);
+    background: var(--accent); box-shadow: 0 0 0 1px var(--accent); cursor: pointer;
+  }
+
+  .switch {
+    position: relative; width: 42px; height: 25px; flex: none;
+    border-radius: 999px; background: var(--border); border: none; cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 19px; height: 19px;
+    border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    transition: transform 0.15s ease;
+  }
+  .switch[aria-pressed="true"] { background: var(--accent); }
+  .switch[aria-pressed="true"]::after { transform: translateX(17px); }
+
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-family: ui-monospace, monospace; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .note { font-size: 12.5px; color: var(--muted); line-height: 1.65; }
+  .note + .note { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+  .note b { color: var(--ink); }
+  .note code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+  .note a { color: var(--accent); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .switch, .switch::after { transition: none !important; }
+  }
+</style>
+
+<header class="top">
+  <div class="top-inner">
+    <p class="eyebrow">wifi-densepose-signal · ruvsense · tomography.rs<span class="badge-sim">SIMULATED INPUT</span></p>
+    <h1>RF tomography — through-wall reconstruction</h1>
+  </div>
+</header>
+
+<div class="wrap">
+<main>
+
+  <section class="panel">
+    <h2>Floorplan <span class="mono" id="residualBadge">—</span></h2>
+    <p class="hint">Drag the pink ring — it's the true person position (only shown for verification; a real sensor never sees it). The heatmap is the <b>actual ISTA L1 tomography solver</b> from this repo, reconstructing occupancy purely from simulated per-link attenuation.</p>
+    <div class="stage-wrap">
+      <canvas id="stage" width="800" height="480"></canvas>
+    </div>
+    <div class="stage-legend">
+      <span>low</span><div class="heat-scale"></div><span>high disruption</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Sensing conditions</h2>
+    <div class="row">
+      <div>
+        <div class="field-label">Baseline calibration</div>
+        <div class="field-sub">subtract the empty-room wall loss first (ADR-135)</div>
+      </div>
+      <button class="switch" id="calSwitch" role="switch" aria-pressed="true" aria-label="Toggle baseline calibration"></button>
+    </div>
+    <div class="row">
+      <div>
+        <div class="field-label">Sensor noise</div>
+        <div class="field-sub">per-link measurement noise (σ)</div>
+      </div>
+      <span class="sliderval" id="noiseVal">0.05</span>
+    </div>
+    <input type="range" id="noiseSlider" min="0" max="0.3" step="0.01" value="0.05" />
+    <div class="row">
+      <div>
+        <div class="field-label">L1 regularization (λ)</div>
+        <div class="field-sub">higher = sparser, blobbier reconstruction</div>
+      </div>
+      <span class="sliderval" id="lambdaVal">0.05</span>
+    </div>
+    <input type="range" id="lambdaSlider" min="0.005" max="0.3" step="0.005" value="0.05" />
+    <div class="row">
+      <div>
+        <div class="field-label">Show ground truth</div>
+        <div class="field-sub">the pink verification ring</div>
+      </div>
+      <button class="switch" id="truthSwitch" role="switch" aria-pressed="true" aria-label="Toggle ground truth marker"></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Solver readout <span class="mono">ISTA · L1</span></h2>
+    <dl class="kv" id="kv"></dl>
+  </section>
+
+  <section class="panel">
+    <h2>What's real here</h2>
+    <p class="note"><b>Real:</b> the reconstruction algorithm is <code>RfTomographer</code> ported line-for-line from <code>v2/crates/wifi-densepose-signal/src/ruvsense/tomography.rs</code> — the same DDA ray-marching link-weight computation and ISTA (Iterative Shrinkage-Thresholding) L1 solver this repo ships and tests. WiFi genuinely does pass through drywall and most interior walls with only a few dB of loss, which is the actual physical basis for "through-wall" sensing — no camera involved, so a wall that blocks light doesn't block a 2.4/5 GHz link.</p>
+    <p class="note"><b>Simulated:</b> there's no real CSI hardware in this sandbox, so the 28 link attenuations feeding the solver are synthesized from an assumed body-sized attenuation bump around the draggable position, plus the noise/λ you're controlling above — not a live sensor. Toggle "baseline calibration" off to see why <a href="../adr/ADR-135-empty-room-baseline-calibration.md">ADR-135's empty-room baseline</a> exists: without subtracting the static wall loss first, the reconstruction fills in a spurious stripe along the wall instead of isolating the person.</p>
+    <p class="note"><b>Honest limits:</b> this coarse tier reconstructs a low-resolution occupancy <i>blob</i> (≈0.4 m voxels) — real radio-tomographic imaging looks like a smear, not a photographic silhouette. A crisp body outline is a different, far less validated research track (17-keypoint pose via paired camera/CSI training — see <code>examples/through-wall/wiflow_browser.html</code>), and this project's own numbers there are modest: 82.3% held-out presence accuracy after retracting an earlier "100%" claim, and camera-free pose accuracy still limited. If a video shows a crisp full-body outline gliding through walls in real time, that's produced/edited footage, not what a bare RTI voxel solver outputs.</p>
+  </section>
+
+</main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ============================================================
+  // Ported 1:1 from v2/crates/wifi-densepose-signal/src/ruvsense/tomography.rs
+  // ============================================================
+
+  function pointToSegmentDistance(px, py, pz, sx, sy, sz, dx, dy, dz, segLen) {
+    if (segLen < 1e-12) {
+      return Math.sqrt((px - sx) ** 2 + (py - sy) ** 2 + (pz - sz) ** 2);
+    }
+    var t = ((px - sx) * dx + (py - sy) * dy + (pz - sz) * dz) / (segLen * segLen);
+    var tc = Math.max(0, Math.min(1, t));
+    var cx = sx + tc * dx, cy = sy + tc * dy, cz = sz + tc * dz;
+    return Math.sqrt((px - cx) ** 2 + (py - cy) ** 2 + (pz - cz) ** 2);
+  }
+
+  function computeLinkWeights(link, cfg) {
+    var vx = (cfg.bounds[3] - cfg.bounds[0]) / cfg.nx;
+    var vy = (cfg.bounds[4] - cfg.bounds[1]) / cfg.ny;
+    var vz = (cfg.bounds[5] - cfg.bounds[2]) / cfg.nz;
+
+    var dx = link.rx.x - link.tx.x, dy = link.rx.y - link.tx.y, dz = link.rx.z - link.tx.z;
+    var linkDist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    var wavelength = 0.06;
+    var fresnelRadius = Math.max(Math.sqrt((wavelength * linkDist) / 4), Math.max(vx, vy));
+
+    var nVoxels = cfg.nx * cfg.ny * cfg.nz;
+    var visited = new Uint8Array(nVoxels);
+    var weights = [];
+
+    var expandX = Math.ceil(fresnelRadius / vx);
+    var expandY = Math.ceil(fresnelRadius / vy);
+    var expandZ = Math.ceil(fresnelRadius / vz);
+
+    var startVx = (link.tx.x - cfg.bounds[0]) / vx;
+    var startVy = (link.tx.y - cfg.bounds[1]) / vy;
+    var startVz = (link.tx.z - cfg.bounds[2]) / vz;
+    var endVx = (link.rx.x - cfg.bounds[0]) / vx;
+    var endVy = (link.rx.y - cfg.bounds[1]) / vy;
+    var endVz = (link.rx.z - cfg.bounds[2]) / vz;
+
+    var rayDx = endVx - startVx, rayDy = endVy - startVy, rayDz = endVz - startVz;
+    var steps = Math.max(1, Math.ceil(Math.max(Math.abs(rayDx), Math.abs(rayDy), Math.abs(rayDz))));
+    var invSteps = 1 / steps;
+
+    for (var step = 0; step <= steps; step++) {
+      var t = step * invSteps;
+      var rxp = startVx + t * rayDx, ryp = startVy + t * rayDy, rzp = startVz + t * rayDz;
+      var baseIx = Math.floor(rxp), baseIy = Math.floor(ryp), baseIz = Math.floor(rzp);
+
+      for (var diz = -expandZ; diz <= expandZ; diz++) {
+        var iz = baseIz + diz;
+        if (iz < 0 || iz >= cfg.nz) continue;
+        for (var diy = -expandY; diy <= expandY; diy++) {
+          var iy = baseIy + diy;
+          if (iy < 0 || iy >= cfg.ny) continue;
+          for (var dix = -expandX; dix <= expandX; dix++) {
+            var ix = baseIx + dix;
+            if (ix < 0 || ix >= cfg.nx) continue;
+
+            var idx = iz * cfg.ny * cfg.nx + iy * cfg.nx + ix;
+            if (visited[idx]) continue;
+
+            var cx = cfg.bounds[0] + (ix + 0.5) * vx;
+            var cy = cfg.bounds[1] + (iy + 0.5) * vy;
+            var cz = cfg.bounds[2] + (iz + 0.5) * vz;
+
+            var dist = pointToSegmentDistance(cx, cy, cz, link.tx.x, link.tx.y, link.tx.z, dx, dy, dz, linkDist);
+            if (dist < fresnelRadius) {
+              weights.push([idx, 1 - dist / fresnelRadius]);
+            }
+            visited[idx] = 1;
+          }
+        }
+      }
+    }
+    return weights;
+  }
+
+  function RfTomographer(cfg, links) {
+    this.config = cfg;
+    this.nVoxels = cfg.nx * cfg.ny * cfg.nz;
+    this.weightMatrix = links.map(function (l) { return computeLinkWeights(l, cfg); });
+    var frobeniusSq = 0;
+    this.weightMatrix.forEach(function (ws) { ws.forEach(function (w) { frobeniusSq += w[1] * w[1]; }); });
+    this.lipschitz = Math.max(frobeniusSq, 1e-10);
+  }
+
+  RfTomographer.prototype.reconstruct = function (attenuations) {
+    var cfg = this.config;
+    var x = new Float64Array(this.nVoxels);
+    var nLinks = attenuations.length;
+    var stepSize = 1 / this.lipschitz;
+    var residual = 0, iterations = 0;
+    var gradient = new Float64Array(this.nVoxels);
+
+    for (var iter = 0; iter < cfg.maxIterations; iter++) {
+      gradient.fill(0);
+      residual = 0;
+      for (var li = 0; li < this.weightMatrix.length; li++) {
+        var weights = this.weightMatrix[li];
+        var predicted = 0;
+        for (var k = 0; k < weights.length; k++) predicted += weights[k][1] * x[weights[k][0]];
+        var diff = predicted - attenuations[li];
+        residual += diff * diff;
+        for (k = 0; k < weights.length; k++) gradient[weights[k][0]] += weights[k][1] * diff;
+      }
+      residual = Math.sqrt(residual / nLinks);
+
+      var maxChange = 0;
+      var threshold = cfg.lambda * stepSize;
+      for (var i = 0; i < this.nVoxels; i++) {
+        var newVal = x[i] - stepSize * gradient[i];
+        var shrunk = newVal > threshold ? newVal - threshold : (newVal < -threshold ? newVal + threshold : 0);
+        var clamped = Math.max(0, shrunk);
+        maxChange = Math.max(maxChange, Math.abs(clamped - x[i]));
+        x[i] = clamped;
+      }
+      iterations = iter + 1;
+      if (maxChange < cfg.tolerance) break;
+    }
+
+    var occupied = 0;
+    for (i = 0; i < x.length; i++) if (x[i] > 0.01) occupied++;
+    return { densities: x, residual: residual, iterations: iterations, occupied: occupied, total: this.nVoxels };
+  };
+
+  // ============================================================
+  // Floorplan scenario
+  // ============================================================
+
+  var HOUSE = { w: 10, h: 6 };
+  var CFG = {
+    nx: 24, ny: 14, nz: 1,
+    bounds: [0, 0, 0, HOUSE.w, HOUSE.h, 2],
+    lambda: 0.05,
+    maxIterations: 150,
+    tolerance: 1e-4,
+  };
+
+  var WALLS = [
+    { x: 5, y0: 0, y1: 2.2 },
+    { x: 5, y0: 3.8, y1: HOUSE.h },
+  ];
+
+  var NODE_POS = [
+    [0.4, 0.4], [0.4, 3.0], [0.4, 5.6],
+    [4.6, 0.4],
+    [5.4, 0.4],
+    [9.6, 0.4], [9.6, 3.0], [9.6, 5.6],
+  ];
+  var NODES = NODE_POS.map(function (p) { return { x: p[0], y: p[1], z: 1.0 }; });
+
+  var LINKS = [];
+  (function () {
+    var id = 0;
+    for (var i = 0; i < NODES.length; i++) {
+      for (var j = i + 1; j < NODES.length; j++) {
+        LINKS.push({ tx: NODES[i], rx: NODES[j], link_id: id++ });
+      }
+    }
+  })();
+
+  var tomographer = new RfTomographer(CFG, LINKS);
+
+  function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
+    function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    var p1 = [ax, ay], p2 = [bx, by], p3 = [cx, cy], p4 = [dx, dy];
+    var d1 = cross(p3, p4, p1), d2 = cross(p3, p4, p2), d3 = cross(p1, p2, p3), d4 = cross(p1, p2, p4);
+    return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  }
+
+  function linkCrossesWall(link) {
+    return WALLS.some(function (w) {
+      return segmentsCross(link.tx.x, link.tx.y, link.rx.x, link.rx.y, w.x, w.y0, w.x, w.y1);
+    });
+  }
+  var WALL_CROSS = LINKS.map(linkCrossesWall);
+  var WALL_LOSS = 3.2;
+
+  function gaussianNoise(sigma) {
+    var u = 1 - Math.random(), v = Math.random();
+    return sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  function forwardAttenuationFromPerson(px, py, sigma) {
+    // Body-sized attenuation bump around (px,py) evaluated at each voxel, then
+    // projected through the same link weights (Wx), matching the solver's forward model.
+    var vx = (CFG.bounds[3] - CFG.bounds[0]) / CFG.nx;
+    var vy = (CFG.bounds[4] - CFG.bounds[1]) / CFG.ny;
+    var density = new Float64Array(CFG.nx * CFG.ny * CFG.nz);
+    var bodySigma = 0.35;
+    for (var iy = 0; iy < CFG.ny; iy++) {
+      for (var ix = 0; ix < CFG.nx; ix++) {
+        var cx = CFG.bounds[0] + (ix + 0.5) * vx;
+        var cy = CFG.bounds[1] + (iy + 0.5) * vy;
+        var d2 = (cx - px) ** 2 + (cy - py) ** 2;
+        density[iy * CFG.nx + ix] = 1.4 * Math.exp(-d2 / (2 * bodySigma * bodySigma));
+      }
+    }
+    return tomographer.weightMatrix.map(function (weights) {
+      var s = 0;
+      for (var k = 0; k < weights.length; k++) s += weights[k][1] * density[weights[k][0]];
+      return s;
+    });
+  }
+
+  // ============================================================
+  // UI
+  // ============================================================
+
+  var canvas = document.getElementById("stage");
+  var ctx = canvas.getContext("2d");
+  var W = canvas.width, H = canvas.height;
+  var PAD = 0;
+  var scaleX = W / HOUSE.w, scaleY = H / HOUSE.h;
+
+  function toPx(x, y) { return [x * scaleX, y * scaleY]; }
+
+  var person = { x: 2.4, y: 3.0 };
+  var dragging = false;
+  var calOn = true, truthOn = true;
+  var noise = 0.05, lambda = 0.05;
+  var lastResult = null;
+
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function heatColor(t) {
+    // t in [0,1] -> interpolate across the 5 heat stops
+    var stops = ["--heat-0", "--heat-1", "--heat-2", "--heat-3", "--heat-4"].map(cssVar);
+    var scaled = Math.max(0, Math.min(1, t)) * (stops.length - 1);
+    var i0 = Math.floor(scaled), i1 = Math.min(stops.length - 1, i0 + 1);
+    var f = scaled - i0;
+    var c0 = hexToRgb(stops[i0]), c1 = hexToRgb(stops[i1]);
+    var r = Math.round(c0[0] + (c1[0] - c0[0]) * f);
+    var g = Math.round(c0[1] + (c1[1] - c0[1]) * f);
+    var b = Math.round(c0[2] + (c1[2] - c0[2]) * f);
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
+  function hexToRgb(hex) {
+    hex = hex.replace("#", "");
+    return [parseInt(hex.substr(0, 2), 16), parseInt(hex.substr(2, 2), 16), parseInt(hex.substr(4, 2), 16)];
+  }
+
+  function recompute() {
+    var raw = forwardAttenuationFromPerson(person.x, person.y);
+    var atten = raw.map(function (v, i) {
+      var wallTerm = WALL_CROSS[i] ? WALL_LOSS : 0;
+      var n = gaussianNoise(noise);
+      var total = v + wallTerm + n;
+      if (calOn) {
+        // baseline calibration subtracts the static empty-room wall loss
+        return total - wallTerm;
+      }
+      return total;
+    });
+    lastResult = tomographer.reconstruct(atten);
+    render();
+    renderKv();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = cssVar("--heat-0");
+    ctx.fillRect(0, 0, W, H);
+
+    // heatmap
+    if (lastResult) {
+      var vx = W / CFG.nx, vy = H / CFG.ny;
+      var maxD = 0;
+      for (var i = 0; i < lastResult.densities.length; i++) maxD = Math.max(maxD, lastResult.densities[i]);
+      maxD = Math.max(maxD, 0.05);
+      for (var iy = 0; iy < CFG.ny; iy++) {
+        for (var ix = 0; ix < CFG.nx; ix++) {
+          var d = lastResult.densities[iy * CFG.nx + ix] / maxD;
+          if (d < 0.02) continue;
+          ctx.fillStyle = heatColor(d);
+          ctx.globalAlpha = Math.min(0.92, 0.15 + d * 0.85);
+          ctx.fillRect(ix * vx, iy * vy, vx + 0.6, vy + 0.6);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // walls
+    ctx.strokeStyle = cssVar("--wall");
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    WALLS.forEach(function (w) {
+      var p0 = toPx(w.x, w.y0), p1 = toPx(w.x, w.y1);
+      ctx.beginPath();
+      ctx.moveTo(p0[0], p0[1]);
+      ctx.lineTo(p1[0], p1[1]);
+      ctx.stroke();
+    });
+    // outer walls
+    ctx.lineWidth = 5;
+    ctx.strokeRect(3, 3, W - 6, H - 6);
+
+    // room labels
+    ctx.fillStyle = cssVar("--muted");
+    ctx.font = "600 13px ui-monospace, monospace";
+    ctx.fillText("ROOM A", 14, 22);
+    ctx.fillText("ROOM B", W - 90, 22);
+
+    // nodes
+    NODES.forEach(function (n) {
+      var p = toPx(n.x, n.y);
+      ctx.fillStyle = cssVar("--node");
+      ctx.beginPath();
+      ctx.arc(p[0], p[1], 5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // ground truth marker
+    if (truthOn) {
+      var pp = toPx(person.x, person.y);
+      ctx.strokeStyle = cssVar("--truth");
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(pp[0], pp[1], 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(pp[0], pp[1], 3, 0, Math.PI * 2);
+      ctx.fillStyle = cssVar("--truth");
+      ctx.fill();
+    }
+  }
+
+  function renderKv() {
+    var kv = document.getElementById("kv");
+    kv.innerHTML = "";
+    var peakIdx = 0, peakVal = -1;
+    if (lastResult) {
+      for (var i = 0; i < lastResult.densities.length; i++) {
+        if (lastResult.densities[i] > peakVal) { peakVal = lastResult.densities[i]; peakIdx = i; }
+      }
+    }
+    var vx = (CFG.bounds[3] - CFG.bounds[0]) / CFG.nx;
+    var vy = (CFG.bounds[4] - CFG.bounds[1]) / CFG.ny;
+    var peakIx = peakIdx % CFG.nx, peakIy = Math.floor(peakIdx / CFG.nx);
+    var peakX = CFG.bounds[0] + (peakIx + 0.5) * vx;
+    var peakY = CFG.bounds[1] + (peakIy + 0.5) * vy;
+    var err = Math.sqrt((peakX - person.x) ** 2 + (peakY - person.y) ** 2);
+
+    var rows = [
+      ["links", LINKS.length + " (" + WALL_CROSS.filter(Boolean).length + " cross the wall)"],
+      ["voxels", CFG.nx + "×" + CFG.ny + " @ " + vx.toFixed(2) + "m"],
+      ["iterations", lastResult ? lastResult.iterations + " / " + CFG.maxIterations : "—"],
+      ["residual (rms)", lastResult ? lastResult.residual.toFixed(4) : "—"],
+      ["occupied voxels", lastResult ? lastResult.occupied + " / " + lastResult.total : "—"],
+      ["reconstructed peak", peakVal >= 0 ? "(" + peakX.toFixed(1) + ", " + peakY.toFixed(1) + ")" : "—"],
+      ["peak vs. true position", peakVal >= 0 ? err.toFixed(2) + " m" : "—"],
+    ];
+    rows.forEach(function (r) {
+      var dt = document.createElement("dt"); dt.textContent = r[0];
+      var dd = document.createElement("dd"); dd.textContent = r[1];
+      kv.appendChild(dt); kv.appendChild(dd);
+    });
+    document.getElementById("residualBadge").textContent = lastResult ? "rms " + lastResult.residual.toFixed(3) : "";
+  }
+
+  function eventToHouse(evt) {
+    var rect = canvas.getBoundingClientRect();
+    var cx = (evt.touches ? evt.touches[0].clientX : evt.clientX) - rect.left;
+    var cy = (evt.touches ? evt.touches[0].clientY : evt.clientY) - rect.top;
+    return { x: (cx / rect.width) * HOUSE.w, y: (cy / rect.height) * HOUSE.h };
+  }
+
+  function clampPerson(p) {
+    return { x: Math.max(0.3, Math.min(HOUSE.w - 0.3, p.x)), y: Math.max(0.3, Math.min(HOUSE.h - 0.3, p.y)) };
+  }
+
+  function startDrag(evt) { dragging = true; moveDrag(evt); evt.preventDefault(); }
+  function moveDrag(evt) {
+    if (!dragging) return;
+    person = clampPerson(eventToHouse(evt));
+    recompute();
+    evt.preventDefault();
+  }
+  function endDrag() { dragging = false; }
+
+  canvas.addEventListener("mousedown", startDrag);
+  window.addEventListener("mousemove", moveDrag);
+  window.addEventListener("mouseup", endDrag);
+  canvas.addEventListener("touchstart", startDrag, { passive: false });
+  canvas.addEventListener("touchmove", moveDrag, { passive: false });
+  window.addEventListener("touchend", endDrag);
+
+  document.getElementById("calSwitch").addEventListener("click", function (e) {
+    calOn = !calOn;
+    e.target.setAttribute("aria-pressed", String(calOn));
+    recompute();
+  });
+  document.getElementById("truthSwitch").addEventListener("click", function (e) {
+    truthOn = !truthOn;
+    e.target.setAttribute("aria-pressed", String(truthOn));
+    render();
+  });
+  document.getElementById("noiseSlider").addEventListener("input", function (e) {
+    noise = parseFloat(e.target.value);
+    document.getElementById("noiseVal").textContent = noise.toFixed(2);
+    recompute();
+  });
+  document.getElementById("lambdaSlider").addEventListener("input", function (e) {
+    lambda = parseFloat(e.target.value);
+    document.getElementById("lambdaVal").textContent = lambda.toFixed(3);
+    CFG.lambda = lambda;
+    recompute();
+  });
+
+  recompute();
+})();
+</script>
